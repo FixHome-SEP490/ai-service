@@ -141,3 +141,15 @@ class TestTheCardGenerationIsChecked:
         assert rent_gpu._compute_cap({}) == 0
         assert rent_gpu._compute_cap({"compute_cap": None}) == 0
         assert rent_gpu._compute_cap({"compute_cap": "n/a"}) == 0
+
+
+def test_service_api_key_is_passed_when_set(monkeypatch):
+    """The rented box gets the key Backend sends, so its public port answers only Backend."""
+    monkeypatch.setenv("SERVICE_API_KEY", "  k-1  ")
+    assert rent_gpu._service_api_key() == "k-1"
+
+
+def test_no_service_api_key_means_nothing_is_passed(monkeypatch):
+    monkeypatch.delenv("SERVICE_API_KEY", raising=False)
+    monkeypatch.setattr(rent_gpu, "_from_env_file", lambda name: None)
+    assert rent_gpu._service_api_key() == ""

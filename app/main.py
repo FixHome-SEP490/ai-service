@@ -1,8 +1,10 @@
 # FixHome AI Service
 import asyncio
+import hmac
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.exceptions import AIServiceException, ai_exception_handler
@@ -52,6 +54,31 @@ app.add_middleware(
     allow_methods=["POST", "GET"],
     allow_headers=["Content-Type", "X-API-Key"],
 )
+
+# Paths that only describe the service. Hidden once a key is set: they are a map
+# of the API and a free chat box on a public port.
+_HIDDEN_WITH_KEY = ("/docs", "/redoc", "/openapi.json", "/chat")
+
+
+@app.middleware("http")
+async def _require_the_backend_key(request: Request, call_next):
+    """Only Backend may call the model (05/12/2026).
+
+    Read per request rather than at import, so a test can set the key and the
+    service behaves exactly as before while it is empty. /health stays open:
+    Backend and the GPU tools read it to know whether the model is attached,
+    and it carries nothing secret."""
+    key = settings.SERVICE_API_KEY.strip()
+    path = request.url.path.rstrip("/") or "/"
+    if not key or path == "/health":
+        return await call_next(request)
+    if any(path == hidden or path.startswith(hidden + "/") for hidden in _HIDDEN_WITH_KEY):
+        return JSONResponse(status_code=404, content={"detail": "Not Found"})
+    given = request.headers.get("x-api-key", "")
+    if not hmac.compare_digest(given.encode("utf-8"), key.encode("utf-8")):
+        return JSONResponse(status_code=401, content={"detail": "Missing or invalid API key"})
+    return await call_next(request)
+
 
 @app.on_event("startup")
 async def _follow_the_service_catalog() -> None:
