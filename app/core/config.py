@@ -252,6 +252,13 @@ class Settings(BaseSettings):
     # CORS: Backend is the only approved caller in deployment.
     CORS_ORIGINS: List[str] = ["http://localhost:3000"]
 
+    # Shared key Backend sends in X-API-Key (05/12/2026). The rented box has a
+    # public port, so without it anyone who learns the address can use the
+    # model directly. Empty: nothing is checked, which keeps tests and a laptop
+    # as they were. Set: every route but /health asks for it, and the docs and
+    # the /chat page are not served at all.
+    SERVICE_API_KEY: str = ""
+
     model_config = SettingsConfigDict(
         env_file=".env",
         case_sensitive=True,

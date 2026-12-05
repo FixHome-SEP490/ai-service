@@ -725,6 +725,11 @@ def _catalog_url(args) -> str:
     )
 
 
+def _service_api_key() -> str:
+    """SERVICE_API_KEY from the environment or .env, or "" when not set."""
+    return (os.environ.get("SERVICE_API_KEY", "").strip() or _from_env_file("SERVICE_API_KEY") or "").strip()
+
+
 def cmd_serve(args: argparse.Namespace) -> None:
     """Rent a second machine and serve Qwen on it.
 
@@ -758,6 +763,9 @@ def cmd_serve(args: argparse.Namespace) -> None:
         # Backend's public service list, so the rented box follows new
         # services, names and prices by itself (app/services/pipeline/service_catalog.py).
         + ([f"-e BACKEND_CATALOG_URL={catalog}"] if (catalog := _catalog_url(args)) else [])
+        # The key Backend sends in X-API-Key; with it the public port answers
+        # only Backend (app/main.py). Optional, read like the other secrets.
+        + ([f"-e SERVICE_API_KEY={key}"] if (key := _service_api_key()) else [])
     )
     create = [
         "create",
